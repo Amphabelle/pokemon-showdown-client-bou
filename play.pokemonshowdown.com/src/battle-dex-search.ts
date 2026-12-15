@@ -1053,6 +1053,11 @@ abstract class BattleTypedSearch<T extends SearchType> {
 		const table = this.getLearnsetTable();
 		while (learnsetid) {
 			let learnset = table.learnsets[learnsetid];
+			if (learnset?.[moveid]?.includes('b') &&
+				this.dex.species.get(learnsetid).baseSpecies !== this.dex.species.get(speciesid).baseSpecies) {
+				learnsetid = this.nextLearnsetid(learnsetid, speciesid, true);
+				continue;
+			}
 			const eggMovesOnly = this.eggMovesOnly(learnsetid, speciesid);
 			if (learnset && (moveid in learnset) && (!this.format.startsWith('tradebacks') ? learnset[moveid].includes(genChar) :
 				learnset[moveid].includes(genChar) || (learnset[moveid].includes(`${gen + 1}`) && move.gen === gen)) &&
