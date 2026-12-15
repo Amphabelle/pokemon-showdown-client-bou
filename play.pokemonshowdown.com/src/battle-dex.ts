@@ -316,6 +316,9 @@ function getTextEntry(effect: TranslatableEffect, modid: string, gen: number, la
 		if (englishMod && typeof englishMod === 'object') assignTextFields(entry, englishMod);
 		if (localizedMod && typeof localizedMod === 'object') assignTextFields(entry, localizedMod);
 	}
+	const override = (window.BattleTeambuilderTable as any)?.[modid]?.[`override${effect.effectType}Data`]?.[effect.id];
+	if (override?.desc) entry.desc = override.desc;
+	if (override?.shortDesc) entry.shortDesc = override.shortDesc;
 	if (typeof entry.name !== 'string') entry.name = effect.name;
 	if (typeof entry.desc !== 'string') entry.desc = typeof entry.shortDesc === 'string' ? entry.shortDesc : '';
 	if (typeof entry.shortDesc !== 'string') entry.shortDesc = entry.desc;
