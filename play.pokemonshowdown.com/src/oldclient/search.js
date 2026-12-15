@@ -217,6 +217,12 @@
 		case 'ability':
 			var ability = this.engine.dex.abilities.get(id);
 			return this.renderAbilityRow(ability, matchStart, matchLength, errorMessage, attrs);
+		case 'passive':
+			// Pokerogue OU: the passive ability, shown like an ability but can't be chosen
+			var passive = this.engine.dex.abilities.get(id);
+			return '<li class="result"><span style="display:block;padding:2px 4px;cursor:default;opacity:.85" title="Always active in battle, in addition to the chosen ability">' +
+				'<span class="col namecol">' + BattleLog.escapeHTML(passive.name) + '</span> ' +
+				'<span class="col abilitydesccol">' + BattleLog.escapeHTML(this.dex().text.get(passive).shortDesc) + '</span></span></li>';
 		case 'type':
 			var type = { name: id[0].toUpperCase() + id.substr(1) };
 			return this.renderTypeRow(type, matchStart, matchLength, errorMessage);
@@ -363,7 +369,16 @@
 				}
 				var unreleasedHidden = pokemon.unreleasedHidden;
 				if (unreleasedHidden === 'Past' && (this.mod === 'natdex' || gen < 8)) unreleasedHidden = false;
-				if (abilities['S']) {
+				// Pokerogue OU: the passive, in parentheses (under the Hidden Ability, or in its place)
+				var passive = this.engine && this.engine.typedSearch && this.engine.typedSearch.pokeroguePassive ?
+					this.engine.typedSearch.pokeroguePassive(pokemon) : '';
+				if (passive) {
+					if (abilities['H']) {
+						buf += '<span class="col twoabilitycol">' + abilities['H'] + '<br />(' + passive + ')</span>';
+					} else {
+						buf += '<span class="col abilitycol">(' + passive + ')</span>';
+					}
+				} else if (abilities['S']) {
 					if (abilities['H']) {
 						buf += '<span class="col twoabilitycol' + (unreleasedHidden ? ' unreleasedhacol' : '') + '">' + (abilities['H'] || '') + '<br />(' + abilities['S'] + ')</span>';
 					} else {
@@ -575,7 +590,7 @@
 		// power, accuracy, pp
 		var pp = (move.pp === 1 || move.noPPBoosts ? move.pp : move.pp * 8 / 5);
 		if (this.engine && this.engine.dex.gen < 3) pp = Math.min(61, pp);
-		if (this.engine && this.engine.dex.modid === 'champions') {
+		if (this.engine && (this.engine.dex.modid === 'champions' || this.engine.dex.modid === 'gen9betterou' || this.engine.dex.modid === 'gen9pokerogue')) {
 			pp = move.pp > 20 ? 20 : move.pp;
 			if (!move.noPPBoosts) pp = (pp / 5 + 1) * 4;
 		}
@@ -616,7 +631,7 @@
 		// power, accuracy, pp
 		var pp = (move.pp === 1 || move.noPPBoosts ? move.pp : move.pp * 8 / 5);
 		if (this.engine && this.engine.dex.gen < 3) pp = Math.min(61, pp);
-		if (this.engine && this.engine.dex.modid === 'champions') {
+		if (this.engine && (this.engine.dex.modid === 'champions' || this.engine.dex.modid === 'gen9betterou' || this.engine.dex.modid === 'gen9pokerogue')) {
 			pp = move.pp > 20 ? 20 : move.pp;
 			if (!move.noPPBoosts) pp = (pp / 5 + 1) * 4;
 		}
@@ -659,7 +674,7 @@
 		// power, accuracy, pp
 		var pp = move.pp === 1 || move.noPPBoosts ? move.pp : move.pp * 8 / 5;
 		if (this.engine && this.engine.dex.gen < 3) pp = Math.min(61, pp);
-		if (this.engine && this.engine.dex.modid === 'champions') {
+		if (this.engine && (this.engine.dex.modid === 'champions' || this.engine.dex.modid === 'gen9betterou' || this.engine.dex.modid === 'gen9pokerogue')) {
 			pp = move.pp > 20 ? 20 : move.pp;
 			if (!move.noPPBoosts) pp = (pp / 5 + 1) * 4;
 		}

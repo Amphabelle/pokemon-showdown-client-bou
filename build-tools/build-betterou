@@ -1,0 +1,238 @@
+#!/usr/bin/env node
+/**
+ * Better OU: adds the `gen9betterou` teambuilder table, built from the
+ * `betterou` mod of the server checkout in caches/pokemon-showdown.
+ *
+ * Run after `node build full`:  node build-tools/build-betterou
+ */
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+
+process.chdir(path.resolve(__dirname, '..'));
+
+const { Dex } = require('../caches/pokemon-showdown/dist/sim/dex');
+const TABLES_PATH = 'play.pokemonshowdown.com/data/teambuilder-tables.js';
+
+process.stdout.write("Building Better OU teambuilder table... ");
+
+const src = fs.readFileSync(TABLES_PATH, 'utf8');
+const mod = { exports: {} };
+new Function('exports', 'module', src)(mod.exports, mod);
+const BattleTeambuilderTable = mod.exports.BattleTeambuilderTable;
+
+const base = Dex.mod('gen9');
+const bou = Dex.mod('betterou');
+const format = Dex.formats.get('gen9bou');
+const ruleTable = Dex.formats.getRuleTable(format);
+const natdex = BattleTeambuilderTable['gen9natdex'];
+
+const table = {
+	overrideTier: {},
+	tiers: [],
+	items: natdex.items.slice(),
+	formatSlices: {},
+	metagameBans: {},
+	learnsets: {},
+	overrideSpeciesData: {},
+	overrideMoveData: {},
+	overrideAbilityData: {},
+	overrideItemData: {},
+};
+
+// B.O.U. tiers, from the 'Tiering and Boosts' sheet
+const BOU_TIERS = ['BOU', 'BUUBL', 'BUU', 'BRUBL', 'BRU', 'BNUBL', 'BNU', 'BPUBL', 'BPU', 'BZUBL', 'BZU'];
+
+// Species: abilities, legality, tiers
+const tierTable = {};
+for (const id of Object.keys(Dex.data.Pokedex).sort()) {
+	const species = bou.species.get(id);
+	const baseSpecies = base.species.get(id);
+	if (!species.exists || species.gen > 9) continue;
+
+	const override = {};
+	if (JSON.stringify(species.abilities) !== JSON.stringify(baseSpecies.abilities)) {
+		override.abilities = { ...species.abilities };
+	}
+	if (species.isNonstandard !== baseSpecies.isNonstandard) override.isNonstandard = species.isNonstandard;
+	if (Object.keys(override).length) table.overrideSpeciesData[id] = override;
+
+	let tier = species.natDexTier || species.tier;
+	if (ruleTable.isBannedSpecies(species)) tier = 'Uber';
+	else if (species.isNonstandard && !['Past', 'Unobtainable'].includes(species.isNonstandard)) tier = 'Illegal';
+	else if (!BOU_TIERS.includes(tier) && !['NFE', 'LC', 'Illegal', 'CAP', 'CAP NFE', 'CAP LC'].includes(tier)) tier = 'Untiered';
+	table.overrideTier[id] = tier;
+
+	// Battle-only formes with their own row on the sheet are selectable (Aegislash-Blade, Darmanitan-Zen...)
+	if (!species.betterOUPlayable && species.forme && (
+		['Aegislash', 'Castform', 'Cherrim', 'Cramorant', 'Eiscue', 'Meloetta', 'Mimikyu', 'Minior', 'Morpeko',
+			'Wishiwashi'].includes(species.baseSpecies) ||
+		species.forme.includes('Totem') || species.forme.includes('Zen') ||
+		(species.baseSpecies === 'Ogerpon' && species.forme.includes('Tera')) || species.isCosmeticForme
+	)) continue;
+	(tierTable[tier] = tierTable[tier] || []).push(id);
+}
+const tierOrder = ["Uber", ...BOU_TIERS, "Untiered", "NFE", "LC"];
+const sliceNames = { Uber: 'Uber', BOU: 'OU', BUU: 'UU', BRU: 'RU', BNU: 'NU', BPU: 'PU', BZU: 'ZU', NFE: 'NFE', LC: 'LC' };
+for (const tier of tierOrder) {
+	if (sliceNames[tier]) table.formatSlices[sliceNames[tier]] = table.tiers.length;
+	if (!tierTable[tier]) continue;
+	if (tier === 'Uber') table.tiers.push(['header', "Banned (Uber)"]);
+	else if (tier.startsWith('(')) table.tiers.push(['header', tier.slice(1, -1) + " by technicality"]);
+	else if (tier === 'NFE') table.tiers.push(['header', "NFEs not in a higher tier"]);
+	else table.tiers.push(['header', tier]);
+	table.tiers.push(...tierTable[tier]);
+}
+table.formatSlices['New'] = table.formatSlices['OU'];
+
+// Learnsets: everything the mod allows is learnable in gen 9
+for (const id in bou.data.Learnsets) {
+	const learnset = bou.data.Learnsets[id].learnset;
+	if (!learnset) continue;
+	const out = {};
+	for (const moveid in learnset) {
+		const sources = learnset[moveid];
+		out[moveid] = '9' + (sources.some(s => s.charAt(1) === 'E') ? 'e' : '');
+	}
+	table.learnsets[id] = out;
+}
+
+// Moves / abilities / items: legacy restrictions removed, modded descriptions
+for (const [tableName, getBase, getMod, overrides] of [
+	['Moves', id => base.moves.get(id), id => bou.moves.get(id), table.overrideMoveData],
+	['Abilities', id => base.abilities.get(id), id => bou.abilities.get(id), table.overrideAbilityData],
+	['Items', id => base.items.get(id), id => bou.items.get(id), table.overrideItemData],
+]) {
+	for (const id in Dex.data[tableName]) {
+		const b = getBase(id);
+		const m = getMod(id);
+		const override = {};
+		if (m.isNonstandard !== b.isNonstandard) override.isNonstandard = m.isNonstandard;
+		if (m.desc !== b.desc) override.desc = m.desc;
+		if (m.shortDesc !== b.shortDesc) override.shortDesc = m.shortDesc;
+		// Moves work like in Pokémon Champions (accuracy, power, PP...)
+		if (tableName === 'Moves') {
+			for (const key of ['accuracy', 'basePower', 'category', 'pp', 'priority', 'target', 'type', 'flags']) {
+				if (JSON.stringify(m[key]) !== JSON.stringify(b[key])) override[key] = m[key];
+			}
+		}
+		if (Object.keys(override).length) overrides[id] = override;
+	}
+}
+// Items made legal by "Legacy" that are not in the National Dex item list
+const listed = new Set(table.items.filter(i => typeof i === 'string'));
+const extraItems = Object.keys(Dex.data.Items).sort().filter(id => {
+	const item = bou.items.get(id);
+	return !listed.has(id) && !item.isNonstandard && item.gen <= 9 && !ruleTable.isBanned('item:' + id);
+});
+if (extraItems.length) table.items.push(['header', "Better OU (Legacy)"], ...extraItems);
+
+// Moves crossed out (❌) on the sheet: removed from that Pokémon's (or Mega's) movepool
+table.bannedMoves = require('../caches/pokemon-showdown/dist/data/mods/betterou/boosts').BannedMoves;
+
+BattleTeambuilderTable['gen9betterou'] = table;
+
+// Pokerogue OU: the `pokerogue` mod (Pokerogue's Pokémon, stats, abilities and movepools)
+if (fs.existsSync('caches/pokemon-showdown/dist/data/mods/pokerogue')) {
+	const pokerogueDex = Dex.mod('pokerogue');
+	const prFormat = Dex.formats.get('gen9pokerogueou');
+	const prRules = Dex.formats.getRuleTable(prFormat);
+	const pr = {
+		overrideTier: {},
+		tiers: [],
+		items: natdex.items.slice(),
+		formatSlices: {},
+		learnsets: {},
+		overrideSpeciesData: {},
+		overrideMoveData: {},
+		overrideAbilityData: {},
+		overrideItemData: {},
+	};
+	const prTiers = { AG: [], Uber: [], OU: [], NFE: [], LC: [] };
+	for (const id of Object.keys(Dex.data.Pokedex).sort()) {
+		const species = pokerogueDex.species.get(id);
+		const baseSpecies = base.species.get(id);
+		if (!species.exists) continue;
+		const override = {};
+		for (const key of ['types', 'baseStats', 'abilities', 'requiredItem', 'requiredItems', 'battleOnly']) {
+			if (JSON.stringify(species[key]) !== JSON.stringify(baseSpecies[key])) override[key] = species[key];
+		}
+		if (species.isNonstandard !== baseSpecies.isNonstandard) override.isNonstandard = species.isNonstandard;
+		if (Object.keys(override).length) pr.overrideSpeciesData[id] = override;
+		const tier = species.isNonstandard ? 'Illegal' : species.tier;
+		pr.overrideTier[id] = tier;
+		if (!prTiers[tier]) continue;
+		if (species.battleOnly && !species.requiredItem) continue;
+		if (species.isCosmeticForme) continue;
+		prTiers[tier].push(id);
+	}
+	for (const tier of ['AG', 'Uber', 'OU', 'NFE', 'LC']) {
+		pr.formatSlices[tier] = pr.tiers.length;
+		pr.tiers.push(['header', tier], ...prTiers[tier]);
+	}
+	for (const id in pokerogueDex.data.Learnsets) {
+		const learnset = pokerogueDex.data.Learnsets[id].learnset;
+		if (!learnset) continue;
+		const out = {};
+		for (const moveid in learnset) out[moveid] = '9';
+		pr.learnsets[id] = out;
+	}
+	for (const [tableName, overrides] of [['Moves', pr.overrideMoveData], ['Abilities', pr.overrideAbilityData], ['Items', pr.overrideItemData]]) {
+		const getMod = { Moves: 'moves', Abilities: 'abilities', Items: 'items' }[tableName];
+		for (const id in Dex.data[tableName]) {
+			const m = pokerogueDex[getMod].get(id);
+			const b = base[getMod].get(id);
+			const override = {};
+			if (m.isNonstandard !== b.isNonstandard) override.isNonstandard = m.isNonstandard;
+			// Moves work like in Pokémon Champions (accuracy, power, PP...)
+			if (tableName === 'Moves') {
+				if (m.desc !== b.desc) override.desc = m.desc;
+				if (m.shortDesc !== b.shortDesc) override.shortDesc = m.shortDesc;
+				for (const key of ['accuracy', 'basePower', 'category', 'pp', 'priority', 'target', 'type', 'flags']) {
+					if (JSON.stringify(m[key]) !== JSON.stringify(b[key])) override[key] = m[key];
+				}
+			}
+			if (Object.keys(override).length) overrides[id] = override;
+		}
+	}
+	const prListed = new Set(pr.items.filter(i => typeof i === 'string'));
+	const prExtra = Object.keys(Dex.data.Items).sort().filter(id => {
+		const item = pokerogueDex.items.get(id);
+		return !prListed.has(id) && !item.isNonstandard && item.gen <= 9 && !prRules.isBanned('item:' + id);
+	});
+	// Pokerogue passive abilities (always active), shown in the teambuilder and in battle tooltips
+	const { PokerogueDex } = require('../caches/pokemon-showdown/dist/data/mods/pokerogue/data.js');
+	pr.passives = {};
+	for (const id in PokerogueDex) {
+		if (PokerogueDex[id].passive) pr.passives[id] = PokerogueDex[id].passive;
+	}
+	pr.items.unshift(['header', "Pokerogue"], 'dynamaxband');
+	if (prExtra.length) pr.items.push(['header', "Other items"], ...prExtra);
+	BattleTeambuilderTable['gen9pokerogue'] = pr;
+
+	// the Dynamax Band item (Pokerogue sprite in fx/dynamax-band.png)
+	const dynamaxBand = pokerogueDex.items.get('dynamaxband');
+	const itemsPath = 'play.pokemonshowdown.com/data/items.js';
+	const itemsSrc = fs.readFileSync(itemsPath, 'utf8');
+	if (!itemsSrc.includes('exports.BattleItems.dynamaxband')) {
+		fs.appendFileSync(itemsPath, '\nexports.BattleItems.dynamaxband = ' + JSON.stringify({
+			name: dynamaxBand.name, spritenum: 0, iconUrl: 'fx/dynamax-band.png', num: dynamaxBand.num, gen: 9,
+			desc: dynamaxBand.desc, shortDesc: dynamaxBand.shortDesc,
+		}) + ';\n');
+	}
+	const textPath = 'play.pokemonshowdown.com/data/text/en.js';
+	const textSrc = fs.readFileSync(textPath, 'utf8');
+	if (!textSrc.includes('Items.dynamaxband')) {
+		fs.appendFileSync(textPath, '\nexports.BattleText["en"].Items.dynamaxband = ' + JSON.stringify({
+			name: dynamaxBand.name, desc: dynamaxBand.desc, shortDesc: dynamaxBand.shortDesc,
+		}) + ';\n');
+	}
+}
+
+const header = '// DO NOT EDIT - automatically built with build-tools/build-indexes\n\n';
+fs.writeFileSync(TABLES_PATH, header + 'exports.BattleTeambuilderTable = JSON.parse(\'' +
+	JSON.stringify(BattleTeambuilderTable).replace(/['\\]/g, "\\$&") + '\');\n\n');
+
+console.log(`DONE (${Object.keys(table.overrideSpeciesData).length} species with new abilities/legality, ` +
+	`${Object.keys(table.learnsets).length} learnsets, ${extraItems.length} extra items)`);

@@ -367,9 +367,10 @@ export class Pokemon implements PokemonDetails, PokemonHealth {
 			if (ppUsed[1] < 0) ppUsed[1] = 0;
 			const move = this.side.battle.dex.moves.get(entry[0]);
 			let maxpp = (move.pp === 1 || move.noPPBoosts ? move.pp : move.pp * 8 / 5);
-			if (this.side.battle.format.isChampions) {
-				maxpp = move.pp > 20 ? 20 : move.pp;
-				maxpp = move.pp === 1 || move.noPPBoosts ? move.pp : (move.pp / 5 + 1) * 4;
+			if (this.side.battle.format.isChampions || /\] B[OURNPZ]U$|Pokerogue/.test(this.side.battle.tier)) {
+				// Champions and Better OU: 20 PP at most, no PP Ups
+				const pp = move.pp > 20 ? 20 : move.pp;
+				maxpp = pp === 1 || move.noPPBoosts ? pp : (pp / 5 + 1) * 4;
 			}
 			if (ppUsed[0] > maxpp) ppUsed[0] = maxpp;
 			if (ppUsed[0] < ppUsed[1]) ppUsed[0] = ppUsed[1];
@@ -3546,6 +3547,14 @@ export class Battle {
 			}
 			if (this.format.isChampions) {
 				this.dex = Dex.mod('champions' as ID);
+			}
+			// Pokerogue OU: Pokerogue stats and abilities, G-Max formes included
+			if (this.tier.includes('Pokerogue') && window.BattleTeambuilderTable?.gen9pokerogue) {
+				this.dex = Dex.mod('gen9pokerogue' as ID);
+			}
+			// Better OU: the sheet's abilities (shown as possible abilities in tooltips) and moves
+			if (/\] B[OURNPZ]U$/.test(this.tier) && window.BattleTeambuilderTable?.gen9betterou) {
+				this.dex = Dex.mod('gen9betterou' as ID);
 			}
 			this.log(args);
 			break;

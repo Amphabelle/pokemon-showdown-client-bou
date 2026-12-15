@@ -55,6 +55,9 @@ Storage.bg = {
 		if (!bgid) {
 			if (location.host === 'smogtours.psim.us') {
 				bgid = 'shaymin';
+			} else if (Config.betterOUNoLogin) {
+				// Better OU server: its own default background
+				bgid = 'betterou';
 			} else if (location.host === Config.routes.client || bgid === 'waterfall') {
 				var bgs = ['horizon', 'ocean', 'shaymin', 'charizards', 'psday'];
 				bgid = bgs[Math.floor(Math.random() * bgs.length)];
@@ -66,7 +69,7 @@ Storage.bg = {
 				$('#mainmenubuttoncolors').remove();
 				return true;
 			}
-			bgUrl = Dex.resourcePrefix + 'fx/client-bg-' + bgid + '.jpg';
+			bgUrl = bgid === 'betterou' ? 'fx/betterou-bg.jpg' : Dex.resourcePrefix + 'fx/client-bg-' + bgid + '.jpg';
 		}
 
 		// April Fool's 2016 - Digimon theme
@@ -76,7 +79,7 @@ Storage.bg = {
 		var background;
 		if (bgUrl.charAt(0) === '#') {
 			background = bgUrl;
-		} else if (bgid !== 'custom') {
+		} else if (bgid !== 'custom' && bgid !== 'betterou') {
 			background = '#546bac url(' + bgUrl + ') no-repeat left center fixed';
 		} else {
 			background = '#546bac url(' + bgUrl + ') no-repeat center center fixed';
@@ -109,6 +112,10 @@ Storage.bg = {
 			case 'psday':
 				hues = ["24.705882352941174,25.37313432835821%", "260.4651162790697,59.44700460829492%", "165.3191489361702,46.07843137254901%", "16.363636363636367,42.63565891472869%", "259.04761904761904,34.05405405405405%", "24.705882352941174,25.37313432835821%"];
 				attrib = 'Pok&eacute;mon Showdown Day background <small>by LifeisDANK</small>';
+				break;
+			case 'betterou':
+				hues = ["225,28.57%", "218.3,35.88%", "218.57,31.11%", "199.44,79.78%", "215.83,31.03%", "212.67,47.37%", "197.5,63.16%"];
+				attrib = '<a href="https://x.com/iogi_k" target="_blank" class="subtle">"Black 2" <small>background by iogi_k</small></a>';
 				break;
 			case 'digimon':
 				hues = ["170.45454545454544,27.500000000000004%", "84.70588235294119,13.821138211382115%", "112.50000000000001,7.8431372549019605%", "217.82608695652175,54.761904761904766%", "0,1.6949152542372816%", ""];
@@ -514,6 +521,42 @@ Storage.initTestClient = function () {
 	var sid = null;
 	if (typeof POKEMON_SHOWDOWN_TESTCLIENT_KEY === 'string') {
 		sid = POKEMON_SHOWDOWN_TESTCLIENT_KEY.replace(/\%2C/g, ',');
+	}
+
+	if (!sid && Config.betterOUNoLogin) {
+		// Better OU server (--no-security): no login server, so no popups.
+		// Names are claimed directly with `/trn NAME,0,` (see finishRename).
+		// a password login gives a "remember me" key, used instead of the password
+		var sessionAssertion = function (userid) {
+			try {
+				var session = JSON.parse(localStorage.getItem('showdown_betterou_session') || 'null');
+				if (session && session.key && session.userid === userid) return 'bous:' + session.key;
+			} catch (e) {}
+			return '';
+		};
+		var fakeLoginServer = function (uri, data, callback) {
+			if (typeof uri !== 'string' || uri.indexOf('action.php') < 0 || !callback || !data) return;
+			if (data.act === 'upkeep') {
+				var name = '';
+				try {
+					name = localStorage.getItem('showdown_betterou_name') || '';
+				} catch (e) {}
+				callback(']' + JSON.stringify(name ? { username: name, assertion: sessionAssertion(toUserid(name)) } : {}));
+			} else if (data.act === 'getassertion') {
+				callback(sessionAssertion(data.userid));
+			}
+		};
+		Storage.whenAppLoaded(function (app) {
+			app.on('response:betterousession', function (session) {
+				try {
+					localStorage.setItem('showdown_betterou_session', JSON.stringify(session));
+				} catch (e) {}
+			});
+			$.get = function (uri, data, callback) { fakeLoginServer(uri, data, callback); };
+			$.post = function (uri, data, callback) { fakeLoginServer(uri, data, callback); };
+			Storage.whenPrefsLoaded.load();
+		});
+		return;
 	}
 
 	Storage.whenAppLoaded(function (app) {

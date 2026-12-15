@@ -1249,6 +1249,8 @@ export const Dex = new class implements ModdedDex {
 		let num = 0;
 		if (typeof item === 'string' && window.BattleItems) item = window.BattleItems[toID(item)];
 		if (item?.spritenum) num = item.spritenum;
+		// items with their own picture (Dynamax Band, from Pokerogue)
+		if (item?.iconUrl) return `background:transparent url(${item.iconUrl}) no-repeat center center;background-size:24px 24px`;
 
 		let top = Math.floor(num / 16) * 24;
 		let left = (num % 16) * 24;

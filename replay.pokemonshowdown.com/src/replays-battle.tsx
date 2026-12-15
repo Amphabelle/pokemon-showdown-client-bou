@@ -406,6 +406,8 @@ export class BattlePanel extends preact.Component<{ id: string, user: PSReplays[
 	shareURL() {
 		if (!this.result) return '';
 		const fullid = this.result.id + (this.result.password ? `-${this.result.password}pw` : '');
+		// Better OU server: replays live at /replays/ on this site
+		if (document.location.pathname.startsWith('/replays/')) return `${document.location.origin}/replays/${fullid}`;
 		return `https://psim.us/r/${fullid}`;
 	}
 	selectShareURL = (e: Event) => {

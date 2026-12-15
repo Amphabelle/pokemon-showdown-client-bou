@@ -79,9 +79,9 @@ export class BattleFormat implements FormatData {
 		const id = this.id;
 		this.gen = !id ? Dex.gen : id.startsWith('gen') ? parseInt(id.charAt(3)) || Dex.gen : 6;
 		this.isLetsGo = id.includes('letsgo');
-		this.isNatDex = id.includes('nationaldex') || id.includes('natdex');
+		this.isNatDex = id.includes('nationaldex') || id.includes('natdex') || id.includes('twingambit') || id.includes('pokerogue');
 		this.isBDSP = id.includes('bdsp');
-		this.isChampions = id.includes('champions');
+		this.isChampions = /champions(?!terazmoves)/.test(id);
 		this.allowMultipleMegas = id.includes('mega');
 		this.mod = `gen${this.gen}` as ID;
 		if (this.gen === 7 && this.isLetsGo) this.mod = 'gen7letsgo' as ID;

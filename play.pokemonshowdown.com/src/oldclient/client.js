@@ -239,6 +239,16 @@ function toId() {
 		 *     triggered if the login server did not return a response
 		 */
 		finishRename: function (name, assertion) {
+			if (Config.betterOUNoLogin && (!assertion || /^bous?:/.test(assertion))) {
+				// no login server: the name is claimed directly, with the
+				// password (if the name is protected) as the token
+				try {
+					localStorage.setItem('showdown_betterou_name', name);
+				} catch (e) {}
+				app.trigger('loggedin');
+				app.send('/trn ' + name + ',0,' + (assertion || ''));
+				return;
+			}
 			if (assertion.slice(0, 14).toLowerCase() === '<!doctype html') {
 				// some sort of MitM proxy; ignore it
 				var endIndex = assertion.indexOf('>');
@@ -301,6 +311,11 @@ function toId() {
 		},
 		passwordRename: function (name, password, special) {
 			var self = this;
+			if (Config.betterOUNoLogin) {
+				// the Better OU server checks the password itself
+				this.finishRename(name, 'bou:' + password);
+				return;
+			}
 			$.post(this.getActionPHP(), {
 				act: 'login',
 				name: name,
@@ -369,6 +384,15 @@ function toId() {
 		 * Log out from the server (but remain connected as a guest).
 		 */
 		logout: function () {
+			if (Config.betterOUNoLogin) {
+				// forget this device: the password will be asked again
+				try {
+					var session = JSON.parse(localStorage.getItem('showdown_betterou_session') || 'null');
+					if (session && session.userid && session.key) app.send('/bouforget ' + session.userid + ',' + session.key);
+					localStorage.removeItem('showdown_betterou_name');
+					localStorage.removeItem('showdown_betterou_session');
+				} catch (e) {}
+			}
 			$.post(this.getActionPHP(), {
 				act: 'logout',
 				userid: this.get('userid')
@@ -1191,6 +1215,11 @@ function toId() {
 				break;
 
 			case 'nametaken':
+				if (Config.betterOUNoLogin && (parts[2] || '').indexOf('password:') === 0) {
+					// Better OU: this name is protected by a password
+					app.addPopup(LoginPasswordPopup, { username: parts[1] || '', error: parts.slice(2).join('|').slice(9) });
+					break;
+				}
 				app.addPopup(LoginPopup, { name: parts[1] || '', error: parts[2] || '' });
 				break;
 

@@ -66,6 +66,8 @@ function requireNoCache(pathSpec) {
 	].map(x => toID(x) + ' egggroup'));
 	index = index.concat([
 		'ou', 'uu', 'ru', 'nu', 'pu', 'zu', 'lc', 'nfe', 'uber', 'uubl', 'rubl', 'nubl', 'publ', 'zubl', 'cap', 'caplc', 'capnfe',
+		// Better OU tiers
+		'bou', 'buu', 'bru', 'bnu', 'bpu', 'bzu', 'buubl', 'brubl', 'bnubl', 'bpubl', 'bzubl',
 	].map(x => toID(x) + ' tier'));
 
 	const BattleArticleTitles = {};

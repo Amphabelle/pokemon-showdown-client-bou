@@ -68,6 +68,7 @@
 		tinyWidth: 340,
 		bestWidth: 628,
 		events: {
+			'change input[name=private]': 'changeDisallowSpectators',
 			'keydown textarea': 'keyDown',
 			'keyup textarea': 'keyUp',
 			'click .username': 'clickUsername',
@@ -145,7 +146,8 @@
 			this.$pmBox = this.$activityMenu.find('.pmbox');
 
 			var newClientMessage = NEW_CLIENT_LANGUAGE_MESSAGES[Dex.text.getBrowserLanguage()];
-			if (newClientMessage) {
+			// Better OU: no "try the new client" pop-up (the new client doesn't support this server)
+			if (newClientMessage && !Config.betterOUNoLogin) {
 				this.addPseudoPM({
 					title: newClientMessage.title,
 					html: '<div class="pad"><p>' + newClientMessage.body + '</p>' +
@@ -1114,6 +1116,10 @@
 		},
 		format: function (format, button) {
 			if (window.BattleFormats) app.addPopup(FormatPopup, { format: format, sourceEl: button });
+		},
+		// Better OU: remember "Don't allow spectators" as soon as it changes (not only when a battle starts)
+		changeDisallowSpectators: function (e) {
+			Storage.prefs('disallowspectators', !!e.currentTarget.checked);
 		},
 		adjustPrivacy: function (disallowSpectators) {
 			Storage.prefs('disallowspectators', disallowSpectators);

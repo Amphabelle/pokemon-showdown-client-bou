@@ -30,8 +30,14 @@
 				if (this.curTeam.format.includes('bdsp')) {
 					this.curTeam.dex = Dex.mod('gen8bdsp');
 				}
-				if (this.curTeam.format.includes('champions')) {
+				if (/champions(?!terazmoves)/.test(this.curTeam.format)) {
 					this.curTeam.dex = Dex.mod('champions');
+				}
+				if (/^gen9(multi)?b[ournpz]u$/.test(this.curTeam.format)) {
+					this.curTeam.dex = Dex.mod('gen9betterou');
+				}
+				if (/^gen9pokerogue/.test(this.curTeam.format)) {
+					this.curTeam.dex = Dex.mod('gen9pokerogue');
 				}
 				Storage.activeSetList = this.curSetList;
 			}
@@ -758,8 +764,14 @@
 			if (this.curTeam.format.includes('bdsp')) {
 				this.curTeam.dex = Dex.mod('gen8bdsp');
 			}
-			if (this.curTeam.format.includes('champions')) {
+			if (/champions(?!terazmoves)/.test(this.curTeam.format)) {
 				this.curTeam.dex = Dex.mod('champions');
+			}
+			if (/^gen9(multi)?b[ournpz]u$/.test(this.curTeam.format)) {
+				this.curTeam.dex = Dex.mod('gen9betterou');
+			}
+			if (/^gen9pokerogue/.test(this.curTeam.format)) {
+				this.curTeam.dex = Dex.mod('gen9pokerogue');
 			}
 			Storage.activeSetList = this.curSetList = Storage.unpackTeam(this.curTeam.team);
 			this.curTeamIndex = i;
@@ -917,7 +929,7 @@
 			$('label[name=editMessage]').hide();
 		},
 		pokepasteExport: function (type) {
-			var team = Storage.exportTeam(this.curSetList, type === 'openteamsheet', this.curTeam.format.includes('champions'));
+			var team = Storage.exportTeam(this.curSetList, type === 'openteamsheet', /champions(?!terazmoves)|pokerogue/.test(this.curTeam.format));
 			if (!team) return app.addPopupMessage("Add a Pokémon to your team before uploading it!");
 			document.getElementById("pasteData").value = team;
 			document.getElementById("pasteTitle").value = this.curTeam.name;
@@ -1282,14 +1294,20 @@
 			this.$(".teamedit textarea").focus().select();
 			if ($(window).width() < 640) this.show();
 		},
+		getPokeroguePassive: function (species) {
+			var table = window.BattleTeambuilderTable && BattleTeambuilderTable.gen9pokerogue;
+			if (!table || !table.passives || !this.curTeam || !/pokerogue/.test(this.curTeam.format)) return '';
+			return table.passives[species.id] || table.passives[toID(species.changesFrom || species.baseSpecies)] || '';
+		},
 		renderSet: function (set, i) {
 			var baseFormat = this.curTeam.format;
 			if (baseFormat.substr(-5) === 'draft') baseFormat = baseFormat.substr(0, baseFormat.length - 5);
 			var species = this.curTeam.dex.species.get(set.species);
-			var isChampions = baseFormat.includes('champions');
+			var isChampions = /champions(?!terazmoves)/.test(baseFormat);
+			var usesStatPoints = isChampions || baseFormat.includes('pokerogue');
 			var isLetsGo = baseFormat.includes('letsgo');
 			var isBDSP = baseFormat.includes('bdsp');
-			var isNatDex = baseFormat.includes('nationaldex') || baseFormat.includes('natdex');
+			var isNatDex = baseFormat.includes('nationaldex') || baseFormat.includes('natdex') || /^gen9(multi)?b[ournpz]u$/.test(baseFormat) || baseFormat.includes('twingambit') || baseFormat.includes('pokerogue');
 			var isVGC = baseFormat.includes('battlespot') || baseFormat.includes('bss') ||
 				baseFormat.includes('vgc') || baseFormat.includes('battlefestival');
 			var isLC = baseFormat.startsWith('lc') || baseFormat.endsWith('lc');
@@ -1312,7 +1330,8 @@
 
 			// icon
 			buf += '<div class="setcol setcol-icon">';
-			if (species.cosmeticFormes) {
+			// Pokerogue OU: only the base colour of each Pokémon
+			if (species.cosmeticFormes && !/pokerogue/.test(this.curTeam.format)) {
 				buf += '<div class="setcell-sprite changeform"><i class="fa fa-caret-down"></i></div>';
 			} else {
 				buf += '<div class="setcell-sprite"></div>';
@@ -1394,7 +1413,7 @@
 
 			// stats
 			buf += '<div class="setcol setcol-stats"><div class="setrow"><label>Stats</label><button class="textbox setstats" name="stats">';
-			buf += '<span class="statrow statrow-head"><label></label> <span class="statgraph"></span> <em>' + (isChampions ? 'Points' : !isLetsGo ? 'EV' : 'AV') + '</em></span>';
+			buf += '<span class="statrow statrow-head"><label></label> <span class="statgraph"></span> <em>' + (usesStatPoints ? 'Points' : !isLetsGo ? 'EV' : 'AV') + '</em></span>';
 			var stats = {};
 			var defaultEV = (this.curTeam.gen > 2 ? 0 : 252);
 			for (var j in BattleStatNames) {
@@ -1408,7 +1427,7 @@
 					evBuf += '<small>&minus;</small>';
 				}
 				var highestStat = j === 'hp' ? 714 : 499;
-				if ((isChampions && set.level === 50) || isVGC) {
+				if ((usesStatPoints && set.level === 50) || isVGC) {
 					highestStat = j === 'hp' ? 362 : 252;
 				}
 				if (isLC) {
@@ -1625,8 +1644,14 @@
 			if (this.curTeam.format.includes('bdsp')) {
 				this.curTeam.dex = Dex.mod('gen8bdsp');
 			}
-			if (this.curTeam.format.includes('champions')) {
+			if (/champions(?!terazmoves)/.test(this.curTeam.format)) {
 				this.curTeam.dex = Dex.mod('champions');
+			}
+			if (/^gen9(multi)?b[ournpz]u$/.test(this.curTeam.format)) {
+				this.curTeam.dex = Dex.mod('gen9betterou');
+			}
+			if (/^gen9pokerogue/.test(this.curTeam.format)) {
+				this.curTeam.dex = Dex.mod('gen9pokerogue');
 			}
 			this.save();
 			if (this.curTeam.gen === 5 && !Dex.loadedSpriteData['bw']) Dex.loadSpriteData('bw');
@@ -1900,7 +1925,7 @@
 			curSet.name = this.curSet.name || undefined;
 
 			// never preserve current set tera, even if smogon set used default
-			if (this.curSet.gen === 9 && !this.curTeam.format.includes('champions')) {
+			if (this.curSet.gen === 9 && !/champions(?!terazmoves)/.test(this.curTeam.format)) {
 				curSet.teraType = sampleSet.teraType || species.requiredTeraType || species.types[0];
 			}
 
@@ -2073,7 +2098,7 @@
 
 			var baseFormat = this.curTeam.format;
 			if (baseFormat.substr(-5) === 'draft') baseFormat = baseFormat.substr(0, baseFormat.length - 5);
-			var usesStatPoints = baseFormat.includes('champions');
+			var usesStatPoints = /champions(?!terazmoves)|pokerogue/.test(baseFormat);
 			var supportsEVs = !baseFormat.includes('letsgo');
 			var isVGC = baseFormat.includes('battlespot') || baseFormat.includes('bss') ||
 				baseFormat.includes('vgc') || baseFormat.includes('battlefestival');
@@ -2363,7 +2388,7 @@
 
 			var baseFormat = this.curTeam.format;
 			if (baseFormat.substr(-5) === 'draft') baseFormat = baseFormat.substr(0, baseFormat.length - 5);
-			var usesStatPoints = baseFormat.includes('champions');
+			var usesStatPoints = /champions(?!terazmoves)|pokerogue/.test(baseFormat);
 			var supportsEVs = !baseFormat.includes('letsgo') && !usesStatPoints;
 			// var supportsAVs = !supportsEVs && baseFormat.endsWith('norestrictions');
 			var defaultEV = this.curTeam.gen <= 2 ? 252 : 0;
@@ -2670,7 +2695,7 @@
 			var inputName = '';
 			inputName = e.currentTarget.name;
 			var val = Math.abs(parseInt(e.currentTarget.value, 10));
-			var usesStatPoints = this.curTeam.format.includes('champions');
+			var usesStatPoints = /champions(?!terazmoves)|pokerogue/.test(this.curTeam.format);
 			var supportsEVs = !this.curTeam.format.includes('letsgo') && !usesStatPoints;
 			var supportsAVs = !supportsEVs && this.curTeam.format.endsWith('norestrictions');
 			var set = this.curSet;
@@ -2793,7 +2818,7 @@
 			var val = +slider.value;
 			var originalVal = val;
 			var result = this.getStat(stat, set, val);
-			var usesStatPoints = this.curTeam.format.includes('champions');
+			var usesStatPoints = /champions(?!terazmoves)|pokerogue/.test(this.curTeam.format);
 			var supportsEVs = !this.curTeam.format.includes('letsgo') && !usesStatPoints;
 			var supportsAVs = !supportsEVs && this.curTeam.format.endsWith('norestrictions');
 			var step = usesStatPoints ? 1 : 4;
@@ -2895,10 +2920,10 @@
 		updateDetailsForm: function () {
 			var buf = '';
 			var set = this.curSet;
-			var isChampions = this.curTeam.format.includes('champions');
+			var isChampions = /champions(?!terazmoves)/.test(this.curTeam.format);
 			var isLetsGo = this.curTeam.format.includes('letsgo');
 			var isBDSP = this.curTeam.format.includes('bdsp');
-			var isNatDex = this.curTeam.format.includes('nationaldex') || this.curTeam.format.includes('natdex');
+			var isNatDex = this.curTeam.format.includes('nationaldex') || this.curTeam.format.includes('natdex') || /^gen9(multi)?b[ournpz]u$/.test(this.curTeam.format) || this.curTeam.format.includes('twingambit') || this.curTeam.format.includes('pokerogue');
 			var isHackmons = this.curTeam.format.includes('hackmons') || this.curTeam.format.endsWith('bh');
 			var species = this.curTeam.dex.species.get(set.species);
 			if (!set) return;
@@ -2990,7 +3015,7 @@
 			}
 
 			buf += '</form>';
-			if (species.cosmeticFormes) {
+			if (species.cosmeticFormes && !/pokerogue/.test(this.curTeam.format)) {
 				buf += '<button class="altform button">Change sprite</button>';
 			}
 
@@ -3002,10 +3027,10 @@
 			var set = this.curSet;
 			if (!set) return;
 			var species = this.curTeam.dex.species.get(set.species);
-			var isChampions = this.curTeam.format.includes('champions');
+			var isChampions = /champions(?!terazmoves)/.test(this.curTeam.format);
 			var isLetsGo = this.curTeam.format.includes('letsgo');
 			var isBDSP = this.curTeam.format.includes('bdsp');
-			var isNatDex = this.curTeam.format.includes('nationaldex') || this.curTeam.format.includes('natdex');
+			var isNatDex = this.curTeam.format.includes('nationaldex') || this.curTeam.format.includes('natdex') || /^gen9(multi)?b[ournpz]u$/.test(this.curTeam.format) || this.curTeam.format.includes('twingambit') || this.curTeam.format.includes('pokerogue');
 
 			// level
 			var level = parseInt(this.$chart.find('input[name=level]').val(), 10);
@@ -3526,7 +3551,7 @@
 			if (this.curTeam.format.includes('1v1') || this.curTeam.format.includes('categoryswap') ||
 				this.curTeam.format.includes('partnersincrime') || this.curTeam.format.includes('typesplit') ||
 				this.curTeam.format.includes('noholdsbarred') ||
-				this.curTeam.format.includes('champions')) return;
+				/champions(?!terazmoves)|pokerogue/.test(this.curTeam.format)) return;
 			if (this.curTeam.format === 'gen7hiddentype') return;
 
 			var minAtk = true;
@@ -3594,6 +3619,13 @@
 		setPokemon: function (val, selectNext) {
 			var set = this.curSet;
 			var species = this.curTeam.dex.species.get(val);
+			// Pokerogue OU: only the base colour of each Pokémon (Alcremie, Vivillon...)
+			var baseForme = this.curTeam.dex.species.get(species.baseSpecies);
+			if (/pokerogue/.test(this.curTeam.format) && species.name !== baseForme.name &&
+				(baseForme.cosmeticFormes || []).indexOf(species.name) >= 0) {
+				val = species.baseSpecies;
+				species = this.curTeam.dex.species.get(val);
+			}
 			if (!species.exists || set.species === species.name) {
 				if (selectNext) this.$('input[name=item]').select();
 				return;
@@ -3636,6 +3668,10 @@
 				set.item = '';
 			}
 			set.ability = species.abilities['0'];
+			// Pokerogue OU: a G-Max forme keeps its base forme's ability until it Gigantamaxes (like a Mega)
+			if (species.forme.endsWith('Gmax') && species.requiredItems.indexOf('Dynamax Band') >= 0) {
+				set.ability = this.curTeam.dex.species.get(species.battleOnly || species.baseSpecies).abilities['0'];
+			}
 
 			set.moves = [];
 			set.evs = {};
@@ -3652,7 +3688,7 @@
 		// Stat calculator
 
 		getStat: function (stat, set, evOverride, natureOverride) {
-			var usesStatPoints = this.curTeam.format.includes('champions');
+			var usesStatPoints = /champions(?!terazmoves)|pokerogue/.test(this.curTeam.format);
 			var supportsEVs = !this.curTeam.format.includes('letsgo') && !usesStatPoints;
 			var supportsAVs = !supportsEVs;
 			if (!set) set = this.curSet;

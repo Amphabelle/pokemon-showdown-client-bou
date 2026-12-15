@@ -88,7 +88,7 @@ export class DexSearch {
 		default: return DexSearch.typeName[type];
 		}
 	}
-	static unselectableResultTypes = ['header', 'html', 'sortpokemon', 'sortmove'];
+	static unselectableResultTypes = ['header', 'html', 'passive', 'sortpokemon', 'sortmove'];
 	firstPokemonColumn: 'Tier' | 'Number' = 'Number';
 	numAbilityCols: 0 | 1 | 2 = 0;
 
@@ -238,6 +238,8 @@ export class DexSearch {
 				};
 				entry[1] = toID(entry[1]);
 				entry[1] = tierTable[entry[1]] || entry[1].toUpperCase();
+				// Better OU: "OU" means the B.O.U. tier, "UUBL" means BUUBL, etc.
+				if (this.typedSearch.isBetterOU && /^[OURNPZ]U(BL)?$/.test(entry[1])) entry[1] = 'B' + entry[1];
 			}
 			if (!this.filters) this.filters = [];
 			this.results = null;
@@ -592,7 +594,8 @@ export class DexSearch {
 				buf.push(['header', TL`${abilityName} Pokémon`]);
 				for (let id in BattlePokedex) {
 					if (!BattlePokedex[id].abilities) continue;
-					if (Dex.hasAbility(this.dex.species.get(id), ability)) {
+					if (Dex.hasAbility(this.dex.species.get(id), ability) ||
+						this.typedSearch?.pokeroguePassive(this.dex.species.get(id)) === ability) {
 						(illegal && id in illegal ? illegalBuf : buf).push(['pokemon', id as ID]);
 					}
 				}
@@ -688,6 +691,14 @@ abstract class BattleTypedSearch<T extends SearchType> {
 	 */
 	baseIllegalResults: SearchRow[] | null = null;
 	illegalReasons: { [id: string]: string } | null = null;
+	isBetterOU = false;
+	isPokerogue = false;
+	/** Pokerogue OU: the species' passive ability (shown in the Pokémon list, found by ability searches) */
+	pokeroguePassive(species: Dex.Species): string {
+		if (!this.isPokerogue) return '';
+		const passives = window.BattleTeambuilderTable?.gen9pokerogue?.passives;
+		return passives?.[species.id] || passives?.[toID(species.changesFrom || species.baseSpecies)] || '';
+	}
 	results: SearchRow[] | null = null;
 
 	protected readonly sortRow: SearchRow | null = null;
@@ -737,6 +748,13 @@ abstract class BattleTypedSearch<T extends SearchType> {
 			this.formatType = 'stadium';
 			format = format.slice(7) as ID;
 			if (!format) format = 'ou' as ID;
+		}
+		// "[Gen 9] National Dex Champions [Tera + ZMoves]" (BOU server) is regular National Dex
+		if (format === 'nationaldexchampionsterazmoves') format = 'nationaldex' as ID;
+		// "[Gen 9] Twin Gambit" (BOU server): National Dex, 2v2 multi battles
+		if (format === 'twingambit') {
+			format = 'nationaldex' as ID;
+			this.isDoubles = true;
 		}
 		if (format.includes('champions')) {
 			this.formatType = 'champions';
@@ -789,12 +807,27 @@ abstract class BattleTypedSearch<T extends SearchType> {
 			this.formatType = 'letsgo';
 			this.dex = Dex.mod('gen7letsgo' as ID);
 		}
+		if (format === 'pokerogueou' || format === 'pokeroguevgc') {
+			// Pokerogue OU / VGC: National Dex with the pokerogue mod's data (VGC: every tier is listed)
+			this.isPokerogue = true;
+			this.dex = Dex.mod('gen9pokerogue' as ID);
+			format = (format === 'pokeroguevgc' ? 'natdexag' : 'natdexou') as ID;
+		}
+		const betterMatch = /^(multi)?b(ou|uu|ru|nu|pu|zu)$/.exec(format);
+		const betterTier = betterMatch?.[2];
+		if (betterTier) {
+			// BOU tiers (and Multi BOU): National Dex with the betterou mod's data
+			this.isBetterOU = true;
+			if (betterMatch[1]) this.isDoubles = true;
+			this.dex = Dex.mod('gen9betterou' as ID);
+			format = `natdex${betterTier}` as ID;
+		}
 		if (format.includes('nationaldex') || format.startsWith('nd') || format.includes('natdex')) {
 			format = (format.startsWith('nd') ? format.slice(2) :
 				format.includes('natdex') ? format.slice(6) : format.slice(11)) as ID;
 			this.formatType = this.formatType?.includes('champions') ? 'natdexchampions' : 'natdex';
 			if (!format) format = 'ou' as ID;
-			this.isDoubles = format.includes('doubles');
+			this.isDoubles = this.isDoubles || format.includes('doubles');
 		}
 		if (format.includes('doubles') && this.dex.gen > 4 && !this.formatType) {
 			this.formatType = 'doubles';
@@ -912,6 +945,8 @@ abstract class BattleTypedSearch<T extends SearchType> {
 		return BattleTeambuilderTable[key]?.learnsets ? BattleTeambuilderTable[key] : BattleTeambuilderTable;
 	}
 	protected getTableKey() {
+		if (this.isBetterOU) return 'gen9betterou';
+		if (this.isPokerogue) return 'gen9pokerogue';
 		const gen = this.dex.gen;
 		switch (this.formatType) {
 		case 'doubles': return `gen${gen}doubles`;
@@ -977,7 +1012,18 @@ abstract class BattleTypedSearch<T extends SearchType> {
 
 		return '' as ID;
 	}
+	/** Better OU: moves crossed out (❌) on the sheet for this Pokémon, or for the Mega its item gives */
+	protected betterOUBannedMoves(speciesid: ID): string[] {
+		const bannedMoves = window.BattleTeambuilderTable?.['gen9betterou']?.bannedMoves;
+		if (!this.isBetterOU || !bannedMoves) return [];
+		const ids: string[] = [speciesid];
+		const megaStone = this.set?.item ? this.dex.items.get(this.set.item).megaStone : null;
+		if (typeof megaStone === 'string') ids.push(toID(megaStone));
+		else if (megaStone) ids.push(...Object.values(megaStone).map(toID));
+		return ids.flatMap(id => bannedMoves[id] || []);
+	}
 	protected canLearn(speciesid: ID, moveid: ID) {
+		if (this.betterOUBannedMoves(speciesid).includes(moveid)) return false;
 		const move = this.dex.moves.get(moveid);
 		if (this.formatType?.includes('natdex') && move.isNonstandard &&
 			move.isNonstandard !== 'Past' && move.isNonstandard !== 'Unobtainable') {
@@ -1285,7 +1331,9 @@ class BattlePokemonSearch extends BattleTypedSearch<'pokemon'> {
 		}
 
 		// Filter out Gmax Pokemon from standard tier selection
-		if (!(/^(battlestadium|vgc|doublesubers)/g.test(format) || (format === 'doubles' && this.formatType === 'natdex'))) {
+		// (Pokerogue OU: G-Max formes are chosen like Megas, with the Dynamax Band)
+		if (!(/^(battlestadium|vgc|doublesubers)/g.test(format) || (format === 'doubles' && this.formatType === 'natdex') ||
+			this.isPokerogue)) {
 			tierSet = tierSet.filter(([type, id]) => {
 				if (type === 'header' && id === 'DUber by technicality') return false;
 				if (type === 'header' && id === 'Uber by technicality') return false;
@@ -1313,7 +1361,7 @@ class BattlePokemonSearch extends BattleTypedSearch<'pokemon'> {
 				if (this.getTier(species) !== value) return false;
 				break;
 			case 'ability':
-				if (!Dex.hasAbility(species, value)) return false;
+				if (!Dex.hasAbility(species, value) && this.pokeroguePassive(species) !== value) return false;
 				break;
 			case 'move':
 				if (!this.canLearn(species.id, value as ID)) return false;
@@ -1376,6 +1424,12 @@ class BattleAbilitySearch extends BattleTypedSearch<'ability'> {
 		if (species.isMega) {
 			abilitySet.unshift(['html', `Will be <strong>${species.abilities['0']}</strong> after Mega Evolving.`]);
 			species = dex.species.get(species.baseSpecies);
+		} else if (species.forme.endsWith('Gmax') && species.requiredItems.includes('Dynamax Band')) {
+			// Pokerogue OU: G-Max formes work like Megas
+			const gmaxPassive = window.BattleTeambuilderTable?.gen9pokerogue?.passives?.[species.id];
+			abilitySet.unshift(['html', `Will be <strong>${species.abilities['0']}</strong>` +
+				(gmaxPassive ? ` (passive: <strong>${gmaxPassive}</strong>)` : '') + ` after Gigantamaxing.`]);
+			species = dex.species.get(species.battleOnly as string || species.baseSpecies);
 		}
 		abilitySet.push(['ability', toID(species.abilities['0'])]);
 		if (species.abilities['1']) {
@@ -1389,6 +1443,21 @@ class BattleAbilitySearch extends BattleTypedSearch<'ability'> {
 			abilitySet.push(['header', TL`Special Event Ability`]);
 			abilitySet.push(['ability', toID(species.abilities['S'])]);
 		}
+		// Pokerogue OU: the passive ability, always active in battle in addition to the chosen ability (not selectable)
+		const passives = window.BattleTeambuilderTable?.gen9pokerogue?.passives;
+		const passive = this.isPokerogue ?
+			passives?.[species.id] || passives?.[toID(species.changesFrom || species.baseSpecies)] : null;
+		if (passive) {
+			abilitySet.push(['header', "Passive"]);
+			abilitySet.push(['passive', toID(passive)] as any);
+		}
+		// Extra ability slots (Better OU adds slots '2', '3', ...)
+		const extraSlots = Object.keys(species.abilities).filter(slot => !['0', '1', 'H', 'S'].includes(slot));
+		if (extraSlots.length) abilitySet.push(['header', "BOU abilities"]);
+		for (const slot of extraSlots) {
+			abilitySet.push(['ability', toID((species.abilities as any)[slot])]);
+		}
+
 		if (isAAA || format.includes('metronomebattle') || isHackmons) {
 			let abilities: ID[] = [];
 			for (let i in this.getTable()) {
@@ -1967,6 +2036,8 @@ class BattleMoveSearch extends BattleTypedSearch<'move'> {
 			}
 		}
 
+		const betterOUBanned = this.betterOUBannedMoves(species.id);
+		if (betterOUBanned.length) moves = moves.filter(id => !betterOUBanned.includes(id));
 		moves.sort();
 		sketchMoves.sort();
 

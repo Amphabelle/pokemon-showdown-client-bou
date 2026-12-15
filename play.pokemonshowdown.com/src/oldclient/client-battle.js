@@ -734,7 +734,9 @@
 				}
 				var checkboxes = [];
 				if (canMegaEvo) {
-					checkboxes.push('<label class="megaevo"><input type="checkbox" name="megaevo" />&nbsp;Mega&nbsp;Evolution</label>');
+					// Pokerogue OU: the Dynamax Band Gigantamaxes with the Mega Evolution button
+					var megaLabel = switchables[pos].item === 'dynamaxband' ? 'Gigantamax' : 'Mega&nbsp;Evolution';
+					checkboxes.push('<label class="megaevo"><input type="checkbox" name="megaevo" />&nbsp;' + megaLabel + '</label>');
 				}
 				if (canMegaEvoX) {
 					checkboxes.push('<label class="megaevo"><input type="checkbox" name="megaevox" />&nbsp;Mega&nbsp;Evolution&nbsp;X</label>');
@@ -1015,7 +1017,7 @@
 						if (parts.length > 2) {
 							var targetPos = parts[2];
 							if (targetPos === 'mega') {
-								buf += 'Mega Evolve, then ';
+								buf += (myPokemon[i].item === 'dynamaxband' ? 'Gigantamax' : 'Mega Evolve') + ', then ';
 								targetPos = parts[3];
 							}
 							if (targetPos === 'megax') {
