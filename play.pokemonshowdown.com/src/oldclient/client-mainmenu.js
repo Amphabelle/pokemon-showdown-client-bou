@@ -1435,12 +1435,11 @@
 					if (!bufs[curBuf]) {
 						bufs[curBuf] = '';
 					}
-					var open = (curSection === 'Featured Tiers' || this.open[curSection] || toID(this.search)) ? ' open' : '';
+					var open = (this.open[curSection] || toID(this.search)) ? ' open' : '';
 					bufs[curBuf] += '<p><details' + open + ' section="' + curSection + '">';
 					bufs[curBuf] += '<summary><strong style="color: #579">';
 					bufs[curBuf] += BattleLog.escapeHTML(curSection) + '</strong></summary>';
 				}
-				var open = (this.open[curSection] || toID(this.search)) ? ' open' : '';
 				var formatName = BattleLog.escapeFormat(format.id);
 				bufs[curBuf] += (
 					'<li><button name="selectFormat" value="' + i +
@@ -1487,10 +1486,11 @@
 		updateOpen: function (ev) {
 			var section = $(ev.currentTarget).attr('section');
 			this.open[section] = !this.open[section];
-			Storage.prefs('openformats', this.open);
+			Storage.prefs('openformatsbou', this.open);
 		},
 		updateSearch: function (event) {
-			Storage.prefs('openformatsbou', this.open);
+			Storage.prefs('openformatsbou', this.open)
+			this.search = $(event.currentTarget).val();
 			this.update();
 		},
 		shouldDisplayFormat: function (format) {
