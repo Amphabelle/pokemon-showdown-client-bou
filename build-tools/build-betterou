@@ -91,9 +91,11 @@ for (const id in bou.data.Learnsets) {
 	const learnset = bou.data.Learnsets[id].learnset;
 	if (!learnset) continue;
 	const out = {};
+	const sheetMoves = bou.data.Pokedex[id]?.betterOUSheetMoves || [];
 	for (const moveid in learnset) {
 		const sources = learnset[moveid];
-		out[moveid] = '9' + (sources.some(s => s.charAt(1) === 'E') ? 'e' : '');
+		const sheetOnly = sheetMoves.includes(moveid) && sources.length === 1;
+		out[moveid] = '9' + (sources.some(s => s.charAt(1) === 'E') ? 'e' : '') + (sheetOnly ? 'b' : '');
 	}
 	table.learnsets[id] = out;
 }
