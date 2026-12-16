@@ -1372,12 +1372,8 @@
 				// todo: maybe make this configurable? not sure since it will cache what users toggle.
 				// avoiding that decision for now because it requires either an ugly hack
 				// or an overhaul of BattleFormats.
-				this.open = Storage.prefs('openformats') || {
-					"Featured Tiers": true, "S/V Singles": true, "S/V Doubles": true, "Unofficial Metagames": true, "National Dex": true,
-					"Ladder Spotlight": true, "Other Metagames": true,
-					// For AFD
-					"Random Meta of the Decade": true
-				};
+								// Better OU: only BOU and Tournament Tiers are open by default
+				this.open = Storage.prefs('openformatsbou') || { "BOU": true, "Tournament Tiers": true };
 			}
 			if (!this.starred) this.starred = Storage.prefs('starredformats') || {};
 			if (!this.search) this.search = "";
@@ -1444,6 +1440,7 @@
 					bufs[curBuf] += '<summary><strong style="color: #579">';
 					bufs[curBuf] += BattleLog.escapeHTML(curSection) + '</strong></summary>';
 				}
+				var open = (this.open[curSection] || toID(this.search)) ? ' open' : '';
 				var formatName = BattleLog.escapeFormat(format.id);
 				bufs[curBuf] += (
 					'<li><button name="selectFormat" value="' + i +
@@ -1493,7 +1490,7 @@
 			Storage.prefs('openformats', this.open);
 		},
 		updateSearch: function (event) {
-			this.search = $(event.currentTarget).val();
+			Storage.prefs('openformatsbou', this.open);
 			this.update();
 		},
 		shouldDisplayFormat: function (format) {
