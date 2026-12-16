@@ -1489,7 +1489,6 @@
 			Storage.prefs('openformatsbou', this.open);
 		},
 		updateSearch: function (event) {
-			Storage.prefs('openformatsbou', this.open)
 			this.search = $(event.currentTarget).val();
 			this.update();
 		},
