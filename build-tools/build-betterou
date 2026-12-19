@@ -57,6 +57,12 @@ for (const id of Object.keys(Dex.data.Pokedex).sort()) {
 	}
 	if (species.isNonstandard !== baseSpecies.isNonstandard) override.isNonstandard = species.isNonstandard;
 	if (Object.keys(override).length) table.overrideSpeciesData[id] = override;
+	// cosmetic formes (Florges-Blue, Vivillon-Polar...) are not in the Pokedex data: they get their base forme's abilities
+	if (override.abilities) {
+		for (const cosmetic of species.cosmeticFormes || []) {
+			table.overrideSpeciesData[Dex.toID(cosmetic)] = { abilities: override.abilities };
+		}
+	}
 
 	let tier = species.natDexTier || species.tier;
 	if (ruleTable.isBannedSpecies(species)) tier = 'Uber';
