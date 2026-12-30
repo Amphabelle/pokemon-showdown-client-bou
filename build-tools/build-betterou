@@ -140,6 +140,9 @@ const extraItems = Object.keys(Dex.data.Items).sort().filter(id => {
 });
 if (extraItems.length) table.items.push(['header', "Better OU (Legacy)"], ...extraItems);
 
+// Formes with their own row on the sheet: they don't get the moves added on their base forme's row
+table.ownRows = Object.keys(bou.data.Pokedex).filter(id => bou.data.Pokedex[id].betterOUOwnRow);
+
 // Moves crossed out (❌) on the sheet: removed from that Pokémon's (or Mega's) movepool
 table.bannedMoves = require('../caches/pokemon-showdown/dist/data/mods/betterou/boosts').BannedMoves;
 
