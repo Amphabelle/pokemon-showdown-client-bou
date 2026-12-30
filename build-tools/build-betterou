@@ -106,28 +106,32 @@ for (const id in bou.data.Learnsets) {
 	table.learnsets[id] = out;
 }
 
-// Moves / abilities / items: legacy restrictions removed, modded descriptions
-for (const [tableName, getBase, getMod, overrides] of [
-	['Moves', id => base.moves.get(id), id => bou.moves.get(id), table.overrideMoveData],
-	['Abilities', id => base.abilities.get(id), id => bou.abilities.get(id), table.overrideAbilityData],
-	['Items', id => base.items.get(id), id => bou.items.get(id), table.overrideItemData],
-]) {
-	for (const id in Dex.data[tableName]) {
-		const b = getBase(id);
-		const m = getMod(id);
-		const override = {};
-		if (m.isNonstandard !== b.isNonstandard) override.isNonstandard = m.isNonstandard;
-		if (m.desc !== b.desc) override.desc = m.desc;
-		if (m.shortDesc !== b.shortDesc) override.shortDesc = m.shortDesc;
-		// Moves work like in Pokémon Champions (accuracy, power, PP...)
-		if (tableName === 'Moves') {
-			for (const key of ['accuracy', 'basePower', 'category', 'pp', 'priority', 'target', 'type', 'flags']) {
-				if (JSON.stringify(m[key]) !== JSON.stringify(b[key])) override[key] = m[key];
+/** What a mod changes in moves, abilities and items: availability, descriptions, move data (accuracy, power, PP...) */
+function addDataOverrides(modDex, target) {
+	for (const [tableName, getter, overrides] of [
+		['Moves', 'moves', target.overrideMoveData],
+		['Abilities', 'abilities', target.overrideAbilityData],
+		['Items', 'items', target.overrideItemData],
+	]) {
+		for (const id in Dex.data[tableName]) {
+			const b = base[getter].get(id);
+			const m = modDex[getter].get(id);
+			const override = {};
+			if (m.isNonstandard !== b.isNonstandard) override.isNonstandard = m.isNonstandard;
+			if (m.desc !== b.desc) override.desc = m.desc;
+			if (m.shortDesc !== b.shortDesc) override.shortDesc = m.shortDesc;
+			// Moves work like in Pokémon Champions (accuracy, power, PP...)
+			if (tableName === 'Moves') {
+				for (const key of ['accuracy', 'basePower', 'category', 'pp', 'priority', 'target', 'type', 'flags']) {
+					if (JSON.stringify(m[key]) !== JSON.stringify(b[key])) override[key] = m[key];
+				}
 			}
+			if (Object.keys(override).length) overrides[id] = override;
 		}
-		if (Object.keys(override).length) overrides[id] = override;
 	}
 }
+// Moves / abilities / items: legacy restrictions removed, modded descriptions
+addDataOverrides(bou, table);
 // Items made legal by "Legacy" that are not in the National Dex item list
 const listed = new Set(table.items.filter(i => typeof i === 'string'));
 const extraItems = Object.keys(Dex.data.Items).sort().filter(id => {
@@ -236,6 +240,69 @@ if (fs.existsSync('caches/pokemon-showdown/dist/data/mods/pokerogue')) {
 			name: dynamaxBand.name, desc: dynamaxBand.desc, shortDesc: dynamaxBand.shortDesc,
 		}) + ';\n');
 	}
+}
+
+// Twin Gambit: National Dex with the draft tiers (S, A, B...) and the bans of the Twin Gambit Draft sheet
+if (fs.existsSync('caches/pokemon-showdown/dist/data/mods/twingambit/tiers.js')) {
+	const tgDex = Dex.mod('twingambit');
+	const tgRules = Dex.formats.getRuleTable(Dex.formats.get('gen9twingambit'));
+	const { Tiers, Banlist } = require('../caches/pokemon-showdown/dist/data/mods/twingambit/tiers');
+	const banned = new Set(Banlist.map(name => Dex.toID(name.replace(/-Base$/, ''))));
+	const inNatDex = new Set(natdex.tiers.filter(id => typeof id === 'string'));
+	const tg = {
+		overrideTier: {},
+		tiers: [],
+		items: natdex.items.slice(),
+		formatSlices: { AG: 0 },
+		metagameBans: {},
+		extraLearnsets: {},
+		overrideSpeciesData: {},
+		overrideMoveData: {},
+		overrideAbilityData: {},
+		overrideItemData: {},
+	};
+	const byTier = {};
+	const add = (tier, id) => {
+		(byTier[tier] = byTier[tier] || []).push(id);
+	};
+	// in the sheet's order: the most expensive Pokémon first
+	const sheetOrder = Object.keys(Tiers);
+	const others = Object.keys(Dex.data.Pokedex).sort().filter(id => !Tiers[id]);
+	for (const id of [...sheetOrder, ...others]) {
+		const species = tgDex.species.get(id);
+		if (!species.exists || species.num <= 0) continue;
+		if (species.isNonstandard !== base.species.get(id).isNonstandard) {
+			tg.overrideSpeciesData[id] = { isNonstandard: species.isNonstandard };
+		}
+		let tier = Tiers[id];
+		if (tgRules.isBannedSpecies(species)) tier = 'Uber';
+		else if (!tier && species.natDexTier === 'Illegal') tier = 'Illegal';
+		else if (!tier) tier = ['NFE', 'LC'].includes(species.natDexTier) ? species.natDexTier : 'Untiered';
+		tg.overrideTier[id] = tier;
+		if (!Tiers[id] && !banned.has(id) && !inNatDex.has(id)) continue;
+		if (tier === 'Illegal' || species.isCosmeticForme || /Totem|-Gmax$/.test(species.name)) continue;
+		// formes that only exist in battle are chosen through their base Pokémon
+		if (species.battleOnly && !species.isMega && !species.isPrimal && !banned.has(id)) continue;
+		add(tier, id);
+	}
+	const letters = Object.keys(byTier).filter(tier => /^[A-Z]$/.test(tier)).sort();
+	const order = [...letters.filter(tier => tier === 'S'), ...letters.filter(tier => tier !== 'S'), 'Untiered', 'NFE', 'LC', 'Uber'];
+	for (const tier of order) {
+		if (byTier[tier]) tg.tiers.push(['header', tier], ...byTier[tier]);
+	}
+	// Changes of Pokémon Champions, Mega Stones of Legends: Z-A and Champions
+	addDataOverrides(tgDex, tg);
+	const tgListed = new Set(tg.items.filter(i => typeof i === 'string'));
+	const tgExtra = Object.keys(tg.overrideItemData).sort()
+		.filter(id => 'isNonstandard' in tg.overrideItemData[id] && !tgListed.has(id));
+	// Moves learned in Pokémon Champions only, added to the usual movepools
+	for (const id in tgDex.data.Learnsets) {
+		const usual = base.data.Learnsets[id]?.learnset || {};
+		const extra = Object.keys(tgDex.data.Learnsets[id].learnset || {}).filter(move => !usual[move]);
+		if (extra.length) tg.extraLearnsets[id] = Object.fromEntries(extra.map(move => [move, '9']));
+	}
+	if (tgExtra.length) tg.items.push(['header', "Mega Stones (Legends: Z-A and Champions)"], ...tgExtra);
+	BattleTeambuilderTable['gen9twingambit'] = tg;
 }
 
 const header = '// DO NOT EDIT - automatically built with build-tools/build-indexes\n\n';

@@ -693,6 +693,7 @@ abstract class BattleTypedSearch<T extends SearchType> {
 	illegalReasons: { [id: string]: string } | null = null;
 	isBetterOU = false;
 	isPokerogue = false;
+	isTwinGambit = false;
 	/** Pokerogue OU: the species' passive ability (shown in the Pokémon list, found by ability searches) */
 	pokeroguePassive(species: Dex.Species): string {
 		if (!this.isPokerogue) return '';
@@ -751,9 +752,11 @@ abstract class BattleTypedSearch<T extends SearchType> {
 		}
 		// "[Gen 9] National Dex Champions [Tera + ZMoves]" (BOU server) is regular National Dex
 		if (format === 'nationaldexchampionsterazmoves') format = 'nationaldex' as ID;
-		// "[Gen 9] Twin Gambit" (BOU server): National Dex, 2v2 multi battles
+		// "[Gen 9] Twin Gambit" (BOU server): National Dex, 2v2 multi battles, with the tiers (S, A, B...) of its sheet
 		if (format === 'twingambit') {
-			format = 'nationaldex' as ID;
+			this.isTwinGambit = true;
+			this.dex = Dex.mod('gen9twingambit' as ID);
+			format = 'nationaldexag' as ID;
 			this.isDoubles = true;
 		}
 		if (format.includes('champions')) {
@@ -942,11 +945,20 @@ abstract class BattleTypedSearch<T extends SearchType> {
 		// Doubles tables share learnsets with their singles counterparts
 		const key = this.getTableKey().replace(/doubles$/, '');
 		// Only some tables have their own learnsets
-		return BattleTeambuilderTable[key]?.learnsets ? BattleTeambuilderTable[key] : BattleTeambuilderTable;
+		const table = BattleTeambuilderTable[key];
+		if (table?.extraLearnsets && !table.learnsets) {
+			// Twin Gambit: the usual movepools, plus the moves learned in Pokémon Champions only
+			table.learnsets = { ...BattleTeambuilderTable.learnsets };
+			for (const id in table.extraLearnsets) {
+				table.learnsets[id] = { ...table.learnsets[id], ...table.extraLearnsets[id] };
+			}
+		}
+		return table?.learnsets ? table : BattleTeambuilderTable;
 	}
 	protected getTableKey() {
 		if (this.isBetterOU) return 'gen9betterou';
 		if (this.isPokerogue) return 'gen9pokerogue';
+		if (this.isTwinGambit) return 'gen9twingambit';
 		const gen = this.dex.gen;
 		switch (this.formatType) {
 		case 'doubles': return `gen${gen}doubles`;
