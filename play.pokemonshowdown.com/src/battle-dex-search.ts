@@ -1034,6 +1034,12 @@ abstract class BattleTypedSearch<T extends SearchType> {
 		else if (megaStone) ids.push(...Object.values(megaStone).map(toID));
 		return ids.flatMap(id => bannedMoves[id] || []);
 	}
+	/** Better OU: moves added on the sheet are neither passed on to evolutions, nor to formes with their own row */
+	protected isOtherSheetRow(learnsetid: ID, speciesid: ID) {
+		if (learnsetid === speciesid) return false;
+		return this.dex.species.get(learnsetid).baseSpecies !== this.dex.species.get(speciesid).baseSpecies ||
+			!!window.BattleTeambuilderTable?.['gen9betterou']?.ownRows?.includes(speciesid);
+	}
 	protected canLearn(speciesid: ID, moveid: ID) {
 		if (this.betterOUBannedMoves(speciesid).includes(moveid)) return false;
 		const move = this.dex.moves.get(moveid);
@@ -1065,8 +1071,7 @@ abstract class BattleTypedSearch<T extends SearchType> {
 		const table = this.getLearnsetTable();
 		while (learnsetid) {
 			let learnset = table.learnsets[learnsetid];
-			if (learnset?.[moveid]?.includes('b') &&
-				this.dex.species.get(learnsetid).baseSpecies !== this.dex.species.get(speciesid).baseSpecies) {
+			if (learnset?.[moveid]?.includes('b') && this.isOtherSheetRow(learnsetid, speciesid)) {
 				learnsetid = this.nextLearnsetid(learnsetid, speciesid, true);
 				continue;
 			}
@@ -1928,8 +1933,7 @@ class BattleMoveSearch extends BattleTypedSearch<'move'> {
 			if (learnset) {
 				for (let moveid in learnset) {
 					let learnsetEntry = learnset[moveid];
-					if (learnsetEntry.includes('b') &&
-						dex.species.get(learnsetid).baseSpecies !== species.baseSpecies) continue;
+					if (learnsetEntry.includes('b') && this.isOtherSheetRow(learnsetid, species.id)) continue;
 					const move = dex.moves.get(moveid);
 					const minGenCode: { [gen: number]: string } = { 6: 'p', 7: 'q', 8: 'g', 9: 'a' };
 					if (regionBornLegality && !learnsetEntry.includes(minGenCode[dex.gen])) {
