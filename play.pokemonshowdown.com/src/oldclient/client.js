@@ -1098,7 +1098,7 @@ function toId() {
 						}
 					}).fail(function () {
 						app.removeRoom(roomid, true);
-						errormessage += "\n\nThe battle you're looking for has expired. Battles expire after 15 minutes of inactivity unless they're saved.\nIn the future, remember to click \"Save replay\" to save a replay permanently.";
+						errormessage += "\n\nThe battle you're looking for has expired. Battles expire after a day of inactivity (or when the server restarts) unless they're saved.\nIn the future, remember to click \"Save replay\" to save a replay permanently.";
 						app.addPopupMessage(errormessage);
 					});
 				} else {
@@ -2318,6 +2318,8 @@ function toId() {
 			// (stolen from the replay code, obviously --mia)
 			dummyInput.id = "dummyInput";
 			dummyInput.value = value || target.value || target.href || "";
+			// BOU server: replay links are relative to this site (/replays/...), copy the whole address
+			if (dummyInput.value.charAt(0) === '/') dummyInput.value = location.origin + dummyInput.value;
 			dummyInput.style.position = 'absolute';
 			target.appendChild(dummyInput);
 			dummyInput.select();

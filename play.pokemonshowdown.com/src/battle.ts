@@ -960,7 +960,8 @@ export class Side {
 		}
 		pokemon.statusData.toxicTurns = 0;
 		if (this.battle.gen === 5) pokemon.statusData.sleepTurns = 0;
-		if (this.battle.format.isChampions) {
+		// Champions and Better OU: Rage Fist's power is reset when the Pokémon switches out
+		if (this.battle.format.isChampions || /\] B[OURNPZ]U$/.test(this.battle.tier)) {
 			pokemon.timesAttacked = 0;
 		}
 		this.lastPokemon = pokemon;

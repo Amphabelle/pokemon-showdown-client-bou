@@ -751,9 +751,9 @@ abstract class BattleTypedSearch<T extends SearchType> {
 		}
 		// "[Gen 9] National Dex Champions [Tera + ZMoves]" (BOU server) is regular National Dex
 		if (format === 'nationaldexchampionsterazmoves') format = 'nationaldex' as ID;
-		// "[Gen 9] Twin Gambit" (BOU server): National Dex, 2v2 multi battles
+		// "[Gen 9] Twin Gambit" (BOU server): National Dex, 2v2 multi battles, no banned Pokémon
 		if (format === 'twingambit') {
-			format = 'nationaldex' as ID;
+			format = 'nationaldexag' as ID;
 			this.isDoubles = true;
 		}
 		if (format.includes('champions')) {
