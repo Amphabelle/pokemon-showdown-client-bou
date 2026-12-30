@@ -693,6 +693,7 @@ abstract class BattleTypedSearch<T extends SearchType> {
 	illegalReasons: { [id: string]: string } | null = null;
 	isBetterOU = false;
 	isPokerogue = false;
+	isTwinGambit = false;
 	/** Pokerogue OU: the species' passive ability (shown in the Pokémon list, found by ability searches) */
 	pokeroguePassive(species: Dex.Species): string {
 		if (!this.isPokerogue) return '';
@@ -751,8 +752,10 @@ abstract class BattleTypedSearch<T extends SearchType> {
 		}
 		// "[Gen 9] National Dex Champions [Tera + ZMoves]" (BOU server) is regular National Dex
 		if (format === 'nationaldexchampionsterazmoves') format = 'nationaldex' as ID;
-		// "[Gen 9] Twin Gambit" (BOU server): National Dex, 2v2 multi battles, no banned Pokémon
+		// "[Gen 9] Twin Gambit" (BOU server): National Dex, 2v2 multi battles, with the tiers (S, A, B...) of its sheet
 		if (format === 'twingambit') {
+			this.isTwinGambit = true;
+			this.dex = Dex.mod('gen9twingambit' as ID);
 			format = 'nationaldexag' as ID;
 			this.isDoubles = true;
 		}
@@ -947,6 +950,7 @@ abstract class BattleTypedSearch<T extends SearchType> {
 	protected getTableKey() {
 		if (this.isBetterOU) return 'gen9betterou';
 		if (this.isPokerogue) return 'gen9pokerogue';
+		if (this.isTwinGambit) return 'gen9twingambit';
 		const gen = this.dex.gen;
 		switch (this.formatType) {
 		case 'doubles': return `gen${gen}doubles`;

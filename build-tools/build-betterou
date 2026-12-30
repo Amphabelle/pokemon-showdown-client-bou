@@ -238,6 +238,70 @@ if (fs.existsSync('caches/pokemon-showdown/dist/data/mods/pokerogue')) {
 	}
 }
 
+// Twin Gambit: National Dex with the draft tiers (S, A, B...) and the bans of the Twin Gambit Draft sheet
+if (fs.existsSync('caches/pokemon-showdown/dist/data/mods/twingambit/tiers.js')) {
+	const tgDex = Dex.mod('twingambit');
+	const tgRules = Dex.formats.getRuleTable(Dex.formats.get('gen9twingambit'));
+	const { Tiers, Banlist } = require('../caches/pokemon-showdown/dist/data/mods/twingambit/tiers');
+	const banned = new Set(Banlist.map(name => Dex.toID(name.replace(/-Base$/, ''))));
+	const inNatDex = new Set(natdex.tiers.filter(id => typeof id === 'string'));
+	const tg = {
+		overrideTier: {},
+		tiers: [],
+		items: natdex.items.slice(),
+		formatSlices: { AG: 0 },
+		metagameBans: {},
+		overrideSpeciesData: {},
+		overrideMoveData: {},
+		overrideAbilityData: {},
+		overrideItemData: {},
+	};
+	const byTier = {};
+	const add = (tier, id) => {
+		(byTier[tier] = byTier[tier] || []).push(id);
+	};
+	// in the sheet's order: the most expensive Pokémon first
+	const sheetOrder = Object.keys(Tiers);
+	const others = Object.keys(Dex.data.Pokedex).sort().filter(id => !Tiers[id]);
+	for (const id of [...sheetOrder, ...others]) {
+		const species = tgDex.species.get(id);
+		if (!species.exists || species.num <= 0) continue;
+		if (species.isNonstandard !== base.species.get(id).isNonstandard) {
+			tg.overrideSpeciesData[id] = { isNonstandard: species.isNonstandard };
+		}
+		let tier = Tiers[id];
+		if (tgRules.isBannedSpecies(species)) tier = 'Uber';
+		else if (!tier && species.natDexTier === 'Illegal') tier = 'Illegal';
+		else if (!tier) tier = ['NFE', 'LC'].includes(species.natDexTier) ? species.natDexTier : 'Untiered';
+		tg.overrideTier[id] = tier;
+		if (!Tiers[id] && !banned.has(id) && !inNatDex.has(id)) continue;
+		if (tier === 'Illegal' || species.isCosmeticForme || /Totem|-Gmax$/.test(species.name)) continue;
+		// formes that only exist in battle are chosen through their base Pokémon
+		if (species.battleOnly && !species.isMega && !species.isPrimal && !banned.has(id)) continue;
+		add(tier, id);
+	}
+	const letters = Object.keys(byTier).filter(tier => /^[A-Z]$/.test(tier)).sort();
+	const order = [...letters.filter(tier => tier === 'S'), ...letters.filter(tier => tier !== 'S'), 'Untiered', 'NFE', 'LC', 'Uber'];
+	for (const tier of order) {
+		if (byTier[tier]) tg.tiers.push(['header', tier], ...byTier[tier]);
+	}
+	// Mega Stones of Legends: Z-A and Champions, and the abilities they give
+	const tgListed = new Set(tg.items.filter(i => typeof i === 'string'));
+	const tgExtra = [];
+	for (const [tableName, getter, overrides] of [
+		['Items', 'items', tg.overrideItemData], ['Abilities', 'abilities', tg.overrideAbilityData],
+	]) {
+		for (const id of Object.keys(Dex.data[tableName]).sort()) {
+			const entry = tgDex[getter].get(id);
+			if (entry.isNonstandard === base[getter].get(id).isNonstandard) continue;
+			overrides[id] = { isNonstandard: entry.isNonstandard };
+			if (tableName === 'Items' && !tgListed.has(id)) tgExtra.push(id);
+		}
+	}
+	if (tgExtra.length) tg.items.push(['header', "Mega Stones (Legends: Z-A and Champions)"], ...tgExtra);
+	BattleTeambuilderTable['gen9twingambit'] = tg;
+}
+
 const header = '// DO NOT EDIT - automatically built with build-tools/build-indexes\n\n';
 fs.writeFileSync(TABLES_PATH, header + 'exports.BattleTeambuilderTable = JSON.parse(\'' +
 	JSON.stringify(BattleTeambuilderTable).replace(/['\\]/g, "\\$&") + '\');\n\n');

@@ -39,6 +39,9 @@
 				if (/^gen9pokerogue/.test(this.curTeam.format)) {
 					this.curTeam.dex = Dex.mod('gen9pokerogue');
 				}
+				if (this.curTeam.format === 'gen9twingambit') {
+					this.curTeam.dex = Dex.mod('gen9twingambit');
+				}
 				Storage.activeSetList = this.curSetList;
 			}
 		},
@@ -772,6 +775,9 @@
 			}
 			if (/^gen9pokerogue/.test(this.curTeam.format)) {
 				this.curTeam.dex = Dex.mod('gen9pokerogue');
+			}
+			if (this.curTeam.format === 'gen9twingambit') {
+				this.curTeam.dex = Dex.mod('gen9twingambit');
 			}
 			Storage.activeSetList = this.curSetList = Storage.unpackTeam(this.curTeam.team);
 			this.curTeamIndex = i;
@@ -1652,6 +1658,9 @@
 			}
 			if (/^gen9pokerogue/.test(this.curTeam.format)) {
 				this.curTeam.dex = Dex.mod('gen9pokerogue');
+			}
+			if (this.curTeam.format === 'gen9twingambit') {
+				this.curTeam.dex = Dex.mod('gen9twingambit');
 			}
 			this.save();
 			if (this.curTeam.gen === 5 && !Dex.loadedSpriteData['bw']) Dex.loadSpriteData('bw');
