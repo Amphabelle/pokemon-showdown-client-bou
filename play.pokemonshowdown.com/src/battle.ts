@@ -367,7 +367,7 @@ export class Pokemon implements PokemonDetails, PokemonHealth {
 			if (ppUsed[1] < 0) ppUsed[1] = 0;
 			const move = this.side.battle.dex.moves.get(entry[0]);
 			let maxpp = (move.pp === 1 || move.noPPBoosts ? move.pp : move.pp * 8 / 5);
-			if (this.side.battle.format.isChampions || /\] B[OURNPZ]U$|Pokerogue/.test(this.side.battle.tier)) {
+			if (this.side.battle.format.isChampions || /\] B[OURNPZ]U$|Pokerogue|Twin Gambit/.test(this.side.battle.tier)) {
 				// Champions and Better OU: 20 PP at most, no PP Ups
 				const pp = move.pp > 20 ? 20 : move.pp;
 				maxpp = pp === 1 || move.noPPBoosts ? pp : (pp / 5 + 1) * 4;
@@ -961,7 +961,7 @@ export class Side {
 		pokemon.statusData.toxicTurns = 0;
 		if (this.battle.gen === 5) pokemon.statusData.sleepTurns = 0;
 		// Champions and Better OU: Rage Fist's power is reset when the Pokémon switches out
-		if (this.battle.format.isChampions || /\] B[OURNPZ]U$/.test(this.battle.tier)) {
+		if (this.battle.format.isChampions || /\] B[OURNPZ]U$|Twin Gambit/.test(this.battle.tier)) {
 			pokemon.timesAttacked = 0;
 		}
 		this.lastPokemon = pokemon;
@@ -3556,6 +3556,10 @@ export class Battle {
 			// Better OU: the sheet's abilities (shown as possible abilities in tooltips) and moves
 			if (/\] B[OURNPZ]U$/.test(this.tier) && window.BattleTeambuilderTable?.gen9betterou) {
 				this.dex = Dex.mod('gen9betterou' as ID);
+			}
+			// Twin Gambit: moves of Pokémon Champions
+			if (this.tier.includes('Twin Gambit') && window.BattleTeambuilderTable?.gen9twingambit) {
+				this.dex = Dex.mod('gen9twingambit' as ID);
 			}
 			this.log(args);
 			break;

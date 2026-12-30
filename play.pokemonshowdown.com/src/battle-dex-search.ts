@@ -945,7 +945,15 @@ abstract class BattleTypedSearch<T extends SearchType> {
 		// Doubles tables share learnsets with their singles counterparts
 		const key = this.getTableKey().replace(/doubles$/, '');
 		// Only some tables have their own learnsets
-		return BattleTeambuilderTable[key]?.learnsets ? BattleTeambuilderTable[key] : BattleTeambuilderTable;
+		const table = BattleTeambuilderTable[key];
+		if (table?.extraLearnsets && !table.learnsets) {
+			// Twin Gambit: the usual movepools, plus the moves learned in Pokémon Champions only
+			table.learnsets = { ...BattleTeambuilderTable.learnsets };
+			for (const id in table.extraLearnsets) {
+				table.learnsets[id] = { ...table.learnsets[id], ...table.extraLearnsets[id] };
+			}
+		}
+		return table?.learnsets ? table : BattleTeambuilderTable;
 	}
 	protected getTableKey() {
 		if (this.isBetterOU) return 'gen9betterou';

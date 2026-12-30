@@ -935,7 +935,7 @@
 			$('label[name=editMessage]').hide();
 		},
 		pokepasteExport: function (type) {
-			var team = Storage.exportTeam(this.curSetList, type === 'openteamsheet', /champions(?!terazmoves)|pokerogue|^gen9(multi)?b[ournpz]u$/.test(this.curTeam.format));
+			var team = Storage.exportTeam(this.curSetList, type === 'openteamsheet', /champions(?!terazmoves)|pokerogue|twingambit|^gen9(multi)?b[ournpz]u$/.test(this.curTeam.format));
 			if (!team) return app.addPopupMessage("Add a Pokémon to your team before uploading it!");
 			document.getElementById("pasteData").value = team;
 			document.getElementById("pasteTitle").value = this.curTeam.name;
@@ -1310,7 +1310,7 @@
 			if (baseFormat.substr(-5) === 'draft') baseFormat = baseFormat.substr(0, baseFormat.length - 5);
 			var species = this.curTeam.dex.species.get(set.species);
 			var isChampions = /champions(?!terazmoves)/.test(baseFormat);
-			var usesStatPoints = isChampions || baseFormat.includes('pokerogue') || /^gen9(multi)?b[ournpz]u$/.test(baseFormat);
+			var usesStatPoints = isChampions || /pokerogue|twingambit|^gen9(multi)?b[ournpz]u$/.test(baseFormat);
 			var isLetsGo = baseFormat.includes('letsgo');
 			var isBDSP = baseFormat.includes('bdsp');
 			var isNatDex = baseFormat.includes('nationaldex') || baseFormat.includes('natdex') || /^gen9(multi)?b[ournpz]u$/.test(baseFormat) || baseFormat.includes('twingambit') || baseFormat.includes('pokerogue');
@@ -2107,7 +2107,7 @@
 
 			var baseFormat = this.curTeam.format;
 			if (baseFormat.substr(-5) === 'draft') baseFormat = baseFormat.substr(0, baseFormat.length - 5);
-			var usesStatPoints = /champions(?!terazmoves)|pokerogue|^gen9(multi)?b[ournpz]u$/.test(baseFormat);
+			var usesStatPoints = /champions(?!terazmoves)|pokerogue|twingambit|^gen9(multi)?b[ournpz]u$/.test(baseFormat);
 			var supportsEVs = !baseFormat.includes('letsgo');
 			var isVGC = baseFormat.includes('battlespot') || baseFormat.includes('bss') ||
 				baseFormat.includes('vgc') || baseFormat.includes('battlefestival');
@@ -2397,7 +2397,7 @@
 
 			var baseFormat = this.curTeam.format;
 			if (baseFormat.substr(-5) === 'draft') baseFormat = baseFormat.substr(0, baseFormat.length - 5);
-			var usesStatPoints = /champions(?!terazmoves)|pokerogue|^gen9(multi)?b[ournpz]u$/.test(baseFormat);
+			var usesStatPoints = /champions(?!terazmoves)|pokerogue|twingambit|^gen9(multi)?b[ournpz]u$/.test(baseFormat);
 			var supportsEVs = !baseFormat.includes('letsgo') && !usesStatPoints;
 			// var supportsAVs = !supportsEVs && baseFormat.endsWith('norestrictions');
 			var defaultEV = this.curTeam.gen <= 2 ? 252 : 0;
@@ -2704,7 +2704,7 @@
 			var inputName = '';
 			inputName = e.currentTarget.name;
 			var val = Math.abs(parseInt(e.currentTarget.value, 10));
-			var usesStatPoints = /champions(?!terazmoves)|pokerogue|^gen9(multi)?b[ournpz]u$/.test(this.curTeam.format);
+			var usesStatPoints = /champions(?!terazmoves)|pokerogue|twingambit|^gen9(multi)?b[ournpz]u$/.test(this.curTeam.format);
 			var supportsEVs = !this.curTeam.format.includes('letsgo') && !usesStatPoints;
 			var supportsAVs = !supportsEVs && this.curTeam.format.endsWith('norestrictions');
 			var set = this.curSet;
@@ -2827,7 +2827,7 @@
 			var val = +slider.value;
 			var originalVal = val;
 			var result = this.getStat(stat, set, val);
-			var usesStatPoints = /champions(?!terazmoves)|pokerogue|^gen9(multi)?b[ournpz]u$/.test(this.curTeam.format);
+			var usesStatPoints = /champions(?!terazmoves)|pokerogue|twingambit|^gen9(multi)?b[ournpz]u$/.test(this.curTeam.format);
 			var supportsEVs = !this.curTeam.format.includes('letsgo') && !usesStatPoints;
 			var supportsAVs = !supportsEVs && this.curTeam.format.endsWith('norestrictions');
 			var step = usesStatPoints ? 1 : 4;
@@ -3560,7 +3560,7 @@
 			if (this.curTeam.format.includes('1v1') || this.curTeam.format.includes('categoryswap') ||
 				this.curTeam.format.includes('partnersincrime') || this.curTeam.format.includes('typesplit') ||
 				this.curTeam.format.includes('noholdsbarred') ||
-				/champions(?!terazmoves)|pokerogue|^gen9(multi)?b[ournpz]u$/.test(this.curTeam.format)) return;
+				/champions(?!terazmoves)|pokerogue|twingambit|^gen9(multi)?b[ournpz]u$/.test(this.curTeam.format)) return;
 			if (this.curTeam.format === 'gen7hiddentype') return;
 
 			var minAtk = true;
@@ -3697,7 +3697,7 @@
 		// Stat calculator
 
 		getStat: function (stat, set, evOverride, natureOverride) {
-			var usesStatPoints = /champions(?!terazmoves)|pokerogue|^gen9(multi)?b[ournpz]u$/.test(this.curTeam.format);
+			var usesStatPoints = /champions(?!terazmoves)|pokerogue|twingambit|^gen9(multi)?b[ournpz]u$/.test(this.curTeam.format);
 			var supportsEVs = !this.curTeam.format.includes('letsgo') && !usesStatPoints;
 			var supportsAVs = !supportsEVs;
 			if (!set) set = this.curSet;
